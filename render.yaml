@@ -1,0 +1,55 @@
+# Render Blueprint: connect this GitHub repo once (New + -> Blueprint)
+# and Render builds, deploys, and auto-redeploys on every push to main.
+# Database is Neon PostgreSQL (NOT Render free Postgres, which expires
+# after 30 days). Paste the Neon connection string as DATABASE_URL below.
+services:
+  - type: web
+    name: kpelle-phrase-collector
+    runtime: python
+    plan: free
+    autoDeploy: true
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.3"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      # Paste the Neon connection string here in the Render dashboard.
+      # sync: false means Render asks for the value; it is never in git.
+      - key: DATABASE_URL
+        sync: false
+      # Real admin account: Samuel sets these in the Render dashboard.
+      # On startup the app creates/updates this admin automatically.
+      # See CREDENTIALS.md. Required: no demo account is seeded when
+      # DATABASE_URL is set, so set these before sharing the link.
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: COOKIE_SECURE
+        value: "1"
+      # Optional voice storage (admin chooses at /admin/settings; default is
+      # the Neon database, which needs none of these). Set only the provider
+      # you use. See DEPLOYMENT.md "Voice storage options".
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_PUBLIC_BASE_URL
+        sync: false
