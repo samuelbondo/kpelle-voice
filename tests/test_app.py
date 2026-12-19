@@ -18,7 +18,7 @@ client = TestClient(app)
 def test_home_is_translator_first_not_a_phrase_list():
     r = client.get("/")
     assert r.status_code == 200
-    assert "Kpelle Phrase Collector" in r.text
+    assert "Kpelle Voice" in r.text
     assert "Ba tua" in r.text
     # translator panel: direction toggle, input, mic, speaker, example chips
     assert 'id="tr-input"' in r.text
@@ -175,7 +175,8 @@ def test_webhook_rejects_missing_or_wrong_secret():
 def test_health_reports_sqlite_locally():
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"ok": True, "app": "Kpelle Phrase Collector", "database": "sqlite"}
+    assert r.json() == {"ok": True, "app": "Kpelle Voice", "locale": "en-LR",
+                        "database": "sqlite"}
 
 
 def test_database_url_scheme_normalization(monkeypatch):
@@ -591,3 +592,69 @@ def test_login_page_demo_note_only_in_local_mode(monkeypatch):
     r = client.get("/login")
     assert "demo account" not in r.text.lower()
     assert "kpelle-demo" not in r.text
+
+
+# ---------- Admin app name + locale settings ----------
+
+def test_app_name_and_locale_defaults():
+    r = client.get("/")
+    assert '<html lang="en-LR">' in r.text
+    assert "Kpelle Voice" in r.text
+    assert 'rec.lang = "en-LR"' in r.text
+    assert 'utter.lang = "en-LR"' in r.text
+    health = client.get("/health").json()
+    assert health["app"] == "Kpelle Voice" and health["locale"] == "en-LR"
+
+
+def test_admin_can_rename_app_and_change_locale_everywhere():
+    admin = _admin_client()
+    r = admin.get("/admin/settings")
+    assert "Application name" in r.text and "Custom locale" in r.text
+    try:
+        r = admin.post("/admin/settings/app", data={
+            "app_name": "Pelle Talk", "tagline": "Our words, checked.",
+            "locale_preset": "en-US", "locale_custom": "fr-ci",
+        }, follow_redirects=False)
+        assert r.status_code == 303
+        home = client.get("/").text
+        assert '<html lang="fr-CI">' in home          # custom locale, normalized
+        assert "<title>Translate · Pelle Talk</title>" in home
+        assert '<span class="brand-name">Pelle Talk</span>' in home
+        assert '<span class="footer-brand">Pelle Talk</span>' in home
+        assert "Our words, checked." in home
+        assert "Pelle Talk · a personal language project" in home
+        assert 'rec.lang = "fr-CI"' in home
+        assert 'utter.lang = "fr-CI"' in home
+        assert "Kpelle Voice" not in home
+        assert client.get("/health").json()["app"] == "Pelle Talk"
+    finally:  # restore defaults for other tests
+        admin.post("/admin/settings/app", data={
+            "app_name": "Kpelle Voice",
+            "tagline": "Keeping Kpelle written, checked, and ready to be heard.",
+            "locale_preset": "en-LR", "locale_custom": "",
+        }, follow_redirects=False)
+    assert '<html lang="en-LR">' in client.get("/").text
+
+
+def test_app_settings_admin_only_and_invalid_locale_rejected():
+    user = TestClient(app)
+    user.post("/register", data={"username": "locale-wannabe",
+                                "password": "secret123"}, follow_redirects=False)
+    assert user.post("/admin/settings/app", data={
+        "app_name": "Hacked", "locale_preset": "en-US",
+    }, follow_redirects=False).status_code == 403
+    anon = TestClient(app)
+    r = anon.post("/admin/settings/app", data={
+        "app_name": "Hacked", "locale_preset": "en-US"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/login"
+    admin = _admin_client()
+    for bad in ("not a locale!", "e", "en_LR", "123", "english-liberia"):
+        r = admin.post("/admin/settings/app", data={
+            "app_name": "Kpelle Voice", "locale_preset": "en-LR",
+            "locale_custom": bad}, follow_redirects=False)
+        assert r.status_code == 400, bad
+    r = admin.post("/admin/settings/app", data={
+        "app_name": "   ", "locale_preset": "en-LR"}, follow_redirects=False)
+    assert r.status_code == 400
+    # nothing changed
+    assert client.get("/health").json()["app"] == "Kpelle Voice"

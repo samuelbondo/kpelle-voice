@@ -205,6 +205,16 @@ normal users register at `/register` and submit phrases as `pending`.
   public at `/recordings/{id}/audio`; the translator plays the real
   recording before any device voice.
 
+## App name & locale (admin-controlled)
+
+At **`/admin/settings`** the admin can rename the application (default
+"Kpelle Voice"), change the footer tagline, and set the locale (default
+`en-LR`; presets en-LR / en-US / en-GB / fr-FR or a custom BCP-47 tag such
+as `fr-CI`). Changes are stored in the database and apply immediately on
+every page — header, footer, titles, homepage, page language, date
+formatting, and browser speech recognition / device speech language. No
+redeploy or environment variable is needed.
+
 ## Voice storage options (admin-controlled)
 
 The admin chooses where **new** recordings are stored at

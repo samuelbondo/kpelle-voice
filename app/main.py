@@ -1,4 +1,4 @@
-"""Kpelle Phrase Collector - a personal project by Samuel Bondo.
+"""Kpelle Voice - a personal project by Samuel Bondo.
 
 A small FastAPI web app for collecting and checking Kpelle phrases.
 Features: PostgreSQL database when DATABASE_URL is set (Neon in
@@ -45,7 +45,7 @@ SEED_PHRASES = [
     ("Thank you", "ee sha", ""),
 ]
 
-app = FastAPI(title="Kpelle Phrase Collector", version="2.5.0")
+app = FastAPI(title="Kpelle Voice", version="2.6.0")
 app.mount(
     "/static",
     StaticFiles(directory=Path(__file__).resolve().parent / "static"),
@@ -363,9 +363,85 @@ def on_startup() -> None:
     init_db()
 
 
+
+# ---------- App identity + locale settings (admin-controlled) ----------
+# Stored in the settings table, editable at /admin/settings, applied
+# dynamically on every page: app name, tagline, and locale (html lang,
+# date formatting, browser speech recognition / device speech language).
+DEFAULT_APP_NAME = "Kpelle Voice"
+DEFAULT_LOCALE = "en-LR"
+DEFAULT_TAGLINE = "Keeping Kpelle written, checked, and ready to be heard."
+LOCALE_PRESETS = ("en-LR", "en-US", "en-GB", "fr-FR")
+_LOCALE_RE = re.compile(
+    r"^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|[0-9]{3}))?"
+    r"(-([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*$")
+
+
+def normalize_locale(value: str) -> str | None:
+    """Validate a BCP-47-ish locale tag; return canonical casing or None."""
+    value = (value or "").strip()
+    if not _LOCALE_RE.match(value):
+        return None
+    parts = value.split("-")
+    out = [parts[0].lower()]
+    for part in parts[1:]:
+        if len(part) == 4 and part.isalpha():
+            out.append(part.title())       # script, e.g. Latn
+        elif len(part) == 2 and part.isalpha():
+            out.append(part.upper())       # region, e.g. LR
+        else:
+            out.append(part.lower())
+    return "-".join(out)
+
+
+def app_settings() -> dict:
+    """Current app name / locale / tagline, with defaults when unset."""
+    init_db()
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT key, value FROM settings WHERE key IN "
+            "('app_name', 'locale', 'tagline')").fetchall()
+    stored = {r["key"]: (r["value"] or "").strip() for r in rows}
+    return {
+        "app_name": stored.get("app_name") or DEFAULT_APP_NAME,
+        "locale": normalize_locale(stored.get("locale", "")) or DEFAULT_LOCALE,
+        "tagline": stored.get("tagline") or DEFAULT_TAGLINE,
+    }
+
+
+_MONTHS = {
+    "en": ["January", "February", "March", "April", "May", "June", "July",
+           "August", "September", "October", "November", "December"],
+    "fr": ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
+           "août", "septembre", "octobre", "novembre", "décembre"],
+}
+
+
+def format_date(value, locale: str) -> str:
+    """Format a stored timestamp for display in the admin-chosen locale."""
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return value
+    lang = locale.split("-")[0].lower()
+    months = _MONTHS.get(lang, _MONTHS["en"])
+    if locale == "en-US":
+        return f"{months[value.month - 1]} {value.day}, {value.year}"
+    if lang == "fr":
+        return f"{value.day} {months[value.month - 1]} {value.year}"
+    return f"{value.day} {months[value.month - 1]} {value.year}"
+
+
 # ---------- HTML helpers ----------
 
 def page(title: str, body: str, user=None, status_code: int = 200) -> HTMLResponse:
+    cfg = app_settings()
+    app_name = html.escape(cfg["app_name"])
+    brand_mark = html.escape(next(
+        (c.upper() for c in cfg["app_name"] if c.isalpha()), "K"))
     if user:
         settings_link = '<a href="/admin/settings">Settings</a>' if user["is_admin"] else ""
         nav = (
@@ -377,23 +453,23 @@ def page(title: str, body: str, user=None, status_code: int = 200) -> HTMLRespon
     else:
         nav = '<a href="/login">Login</a><a class="nav-cta" href="/register">Join the collection</a>'
     return HTMLResponse(
-        f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+        f"""<!doctype html><html lang="{cfg["locale"]}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="A personal project by Samuel Bondo collecting checked Kpelle phrases from Liberia, phrase by phrase.">
-<title>{html.escape(title)} · Kpelle Phrase Collector</title>
+<meta name="description" content="{app_name}: a personal project by Samuel Bondo collecting checked Kpelle phrases from Liberia, phrase by phrase.">
+<title>{html.escape(title)} · {app_name}</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%231c4a30'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='bold' fill='%23faf6ec' text-anchor='middle'%3EK%3C/text%3E%3Crect y='56' width='64' height='8' fill='%23b57f17'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/style.css">
 </head><body>
 <header class="topbar"><div class="topbar-inner">
-<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">K</span>
-<span><span class="brand-name">Kpelle Phrase Collector</span>
+<a class="brand" href="/"><span class="brand-mark" aria-hidden="true">{brand_mark}</span>
+<span><span class="brand-name">{app_name}</span>
 <span class="brand-sub">by Samuel Bondo · Liberia</span></span></a>
 <nav class="nav" aria-label="Main"><a href="/">Translate</a><a href="/collection">Collection</a>{nav}</nav>
 </div></header>
 <main>{body}</main>
 <footer><div class="wrap footer-inner">
-<p><span class="footer-brand">Kpelle Phrase Collector</span><br>
-Keeping Kpelle written, checked, and ready to be heard.</p>
+<p><span class="footer-brand">{app_name}</span><br>
+{html.escape(cfg["tagline"])}</p>
 <p>A personal project by Samuel Bondo, for Liberia.<br>
 Every published phrase is checked by a native speaker.</p>
 </div></footer>
@@ -427,6 +503,7 @@ def phrase_rows(rows, user=None, recordings=None) -> str:
     if not rows:
         return '<p class="empty-note">No phrases found. The next one could be yours.</p>'
     recordings = recordings or {}
+    locale = app_settings()["locale"]
     items = []
     for i, r in enumerate(rows, start=1):
         pending = r["status"] == "pending"
@@ -462,7 +539,8 @@ def phrase_rows(rows, user=None, recordings=None) -> str:
                 '<div class="recording">'
                 f'<audio controls preload="none" src="/recordings/{rec["id"]}/audio"></audio>'
                 f'<span class="rec-speaker">Voice: {html.escape(rec["speaker_name"])}'
-                f' · stored: {html.escape(rec["storage_provider"] or "database")}</span>'
+                f' · stored: {html.escape(rec["storage_provider"] or "database")}'
+                f' · {html.escape(format_date(rec["created_at"], locale))}</span>'
                 f"{delete}</div>"
             )
 
@@ -747,7 +825,7 @@ _TRANSLATOR_JS = """
       return;
     }
     var rec = new Recognition();
-    rec.lang = "en-US";
+    rec.lang = "__LOCALE__";
     rec.interimResults = false;
     status.textContent = direction === "en-kp" ? "Listening\\u2026 speak English now."
       : "Listening\\u2026 Kpelle voice recognition is still being built, so this may be rough.";
@@ -778,7 +856,7 @@ _TRANSLATOR_JS = """
     var spoken = lastResult.replace(/\\u014b/g, "ng").replace(/\\u0253/g, "b")
       .replace(/\\u025b/g, "eh").replace(/\\u0254/g, "aw").replace(/\\u0272/g, "ny");
     var utter = new SpeechSynthesisUtterance(spoken);
-    utter.lang = "en-US";
+    utter.lang = "__LOCALE__";
     utter.rate = direction === "en-kp" ? 0.82 : 0.95;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utter);
@@ -842,7 +920,7 @@ def home(request: Request):
     )
     body = f"""<section class="hero"><div class="wrap hero-grid">
 <div class="hero-intro">
-<p class="eyebrow">A personal language project by Samuel Bondo</p>
+<p class="eyebrow">{html.escape(app_settings()["app_name"])} · a personal language project by Samuel Bondo</p>
 <h1 class="hero-word">{hero_word}<span class="stop">.</span></h1>
 <p class="hero-gloss">{hero_gloss}</p>
 <p class="hero-copy">Kpelle is spoken across Liberia, yet a learner searching online
@@ -901,7 +979,7 @@ above; nothing is published, or invented, on trust alone.</p></div></div>
 <p>Checked phrases become the foundation for recorded native voices, then for an
 offline Kpelle speaking and translation app.</p></div></div>
 </div></div></section>
-{_TRANSLATOR_JS}"""
+{_TRANSLATOR_JS.replace("__LOCALE__", app_settings()["locale"])}"""
     return page("Translate", body, user)
 
 
@@ -1265,7 +1343,7 @@ def s3_delete(key: str) -> None:
 
 @app.get("/admin/settings", response_class=HTMLResponse)
 def admin_settings(request: Request):
-    """Admin only: choose where new voice recordings are stored."""
+    """Admin only: app name/locale and where new voice recordings are stored."""
     user = current_user(request)
     if user is None:
         return RedirectResponse("/login", status_code=303)
@@ -1304,9 +1382,33 @@ def admin_settings(request: Request):
 <span><strong>{title}</strong>
 <span class="storage-status">{status} · {counts.get(provider, 0)} recording(s)</span>
 <span class="storage-desc">{desc}</span></span></label>"""
+    cfg = app_settings()
+    preset_options = "".join(
+        f'<option value="{loc}"{" selected" if cfg["locale"] == loc else ""}>{loc}</option>'
+        for loc in LOCALE_PRESETS)
+    custom_value = "" if cfg["locale"] in LOCALE_PRESETS else cfg["locale"]
+    today = format_date(datetime.now(timezone.utc), cfg["locale"])
+    identity_form = f"""<h2>Application name &amp; locale</h2>
+<p class="auth-sub">These apply immediately on every page. The name appears in
+the header, footer, page titles, and homepage. The locale sets the page
+language, how dates are written (today: <strong>{today}</strong>), and the
+language your browser listens and speaks with on the translator.</p>
+<form method="post" action="/admin/settings/app">
+<label>Application name<input name="app_name" maxlength="60" required
+ value="{html.escape(cfg["app_name"], quote=True)}"></label>
+<label>Tagline (footer)<input name="tagline" maxlength="120"
+ value="{html.escape(cfg["tagline"], quote=True)}"></label>
+<label>Locale<select name="locale_preset">{preset_options}</select></label>
+<label>Custom locale (optional, overrides the list)
+<input name="locale_custom" maxlength="35" placeholder="e.g. en-LR, fr-CI, pt-BR"
+ value="{html.escape(custom_value, quote=True)}"></label>
+<button class="btn" type="submit">Save name &amp; locale</button></form>
+<hr>
+<h2>Voice storage</h2>"""
     body = f"""<div class="auth-shell form-shell"><div class="auth-card">
 <p class="eyebrow">Admin control</p>
-<h1>Voice storage</h1>
+<h1>Admin settings</h1>
+{identity_form}
 <p class="auth-sub">Choose where <strong>new</strong> recordings are stored.
 Existing recordings keep playing from wherever they already are; switching
 never moves or breaks them. Secret values are never shown here.</p>
@@ -1317,7 +1419,7 @@ never moves or breaks them. Secret values are never shown here.</p>
 <button class="btn" type="submit">Save storage choice</button></form>
 <p class="auth-alt"><a href="/dashboard">Back to the dashboard</a></p>
 </div></div>"""
-    return page("Voice storage settings", body, user)
+    return page("Admin settings", body, user)
 
 
 @app.post("/admin/settings")
@@ -1330,6 +1432,37 @@ def admin_settings_save(request: Request, storage_provider: str = Form(...)):
     if storage_provider not in STORAGE_PROVIDERS:
         return HTMLResponse("Invalid storage provider.", status_code=400)
     set_setting("storage_provider", storage_provider)
+    return RedirectResponse("/admin/settings", status_code=303)
+
+
+@app.post("/admin/settings/app")
+def admin_app_settings_save(request: Request, app_name: str = Form(...),
+                            tagline: str = Form(""),
+                            locale_preset: str = Form(DEFAULT_LOCALE),
+                            locale_custom: str = Form("")):
+    """Admin only: rename the application and set its locale, effective now."""
+    user = current_user(request)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    if not user["is_admin"]:
+        return HTMLResponse("Forbidden: admin only", status_code=403)
+    name = " ".join(app_name.split())
+    if not name or len(name) > 60:
+        return HTMLResponse(
+            "Application name must be 1-60 characters.", status_code=400)
+    tag = " ".join(tagline.split())
+    if len(tag) > 120:
+        return HTMLResponse("Tagline must be at most 120 characters.",
+                            status_code=400)
+    locale = normalize_locale(locale_custom.strip() or locale_preset)
+    if locale is None:
+        return HTMLResponse(
+            "Invalid locale. Use a language tag like en-LR, en-US, or fr-FR.",
+            status_code=400)
+    set_setting("app_name", name)
+    set_setting("tagline", tag)
+    set_setting("locale", locale)
+    app.title = name
     return RedirectResponse("/admin/settings", status_code=303)
 
 
@@ -1548,5 +1681,5 @@ def api_webhook_events():
 
 @app.get("/health")
 def health():
-    return {"ok": True, "app": "Kpelle Phrase Collector",
+    return {"ok": True, "app": app_settings()["app_name"], "locale": app_settings()["locale"],
             "database": "postgresql" if IS_POSTGRES else "sqlite"}

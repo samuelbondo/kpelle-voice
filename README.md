@@ -32,10 +32,11 @@ phrases, edit transcriptions, and add voice recordings.
 
 ![Admin phrase desk dashboard](docs/screenshots/dashboard.png)
 
-**Voice storage settings** — the admin chooses where new recordings live:
-the database, Cloudinary, or S3-compatible storage.
+**Admin settings** — the admin renames the application, sets its locale,
+and chooses where new recordings live: the database, Cloudinary, or
+S3-compatible storage.
 
-![Admin voice storage settings](docs/screenshots/admin-voice-storage.png)
+![Admin settings](docs/screenshots/admin-voice-storage.png)
 
 ## Features
 
@@ -53,6 +54,11 @@ the database, Cloudinary, or S3-compatible storage.
 - **Admin control** — admins approve pending phrases, edit any
   transcription (English / Kpelle / phonetic / category / status), manage
   recordings, and choose where voices are stored.
+- **Custom name & locale** — admin renames the application and sets its
+  locale at `/admin/settings` (presets en-LR / en-US / en-GB / fr-FR, or any
+  custom language tag). The name updates in the header, footer, page
+  titles, and homepage immediately; the locale sets the page language,
+  date formatting, and the language the browser listens and speaks with.
 - **Voice storage options** — admin chooses at `/admin/settings` where
   new recordings live: the database (default), Cloudinary, or
   S3-compatible storage (Cloudflare R2 / AWS S3 / Supabase Storage).

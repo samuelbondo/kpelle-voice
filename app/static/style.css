@@ -1,4 +1,4 @@
-/* Kpelle Phrase Collector — a personal project by Samuel Bondo
+/* Kpelle Voice — a personal project by Samuel Bondo
    Identity: printed phrasebook. Warm paper, deep forest green, ochre,
    charcoal ink. Serif display for Kpelle words, system sans for UI.
    No gradients, no glass, no external fonts — works fully offline. */
@@ -428,6 +428,8 @@ label input, label select { margin-top: 7px; font-weight: 400; }
   box-shadow: 0 10px 28px rgba(38, 34, 26, .09);
 }
 .auth-card h1 { font-size: 2rem; margin: 0 0 8px; line-height: 1.15; }
+.auth-card h2 { font-size: 1.3rem; margin: 0 0 10px; }
+.auth-card hr { border: 0; border-top: 1px solid var(--line); margin: 30px 0; }
 .auth-sub { color: var(--ink-soft); margin: 0 0 26px; }
 .auth-card .btn { width: 100%; }
 .auth-alt { margin: 20px 0 0; text-align: center; color: var(--ink-soft); }
