@@ -11,6 +11,32 @@ honestly — it never invents a translation.
 > **Pronunciation:** Kpelle is spelled with a K, but the K is silent.
 > It is pronounced **"Pelle"**.
 
+## Screenshots
+
+**Translator homepage** — type or speak English, get the checked Kpelle
+phrase with its checker named. No phrase list cluttering the homepage.
+
+![Translator homepage on desktop](docs/screenshots/home-desktop.png)
+
+**On a phone** — the translator comes first, sized for one hand.
+
+<img src="docs/screenshots/home-mobile.png" alt="Translator homepage on mobile" width="320">
+
+**The checked collection** — every published phrase, checked by a native
+speaker before it appears.
+
+![Checked phrase collection](docs/screenshots/collection.png)
+
+**Phrase desk (dashboard)** — admins and checkers search, approve pending
+phrases, edit transcriptions, and add voice recordings.
+
+![Admin phrase desk dashboard](docs/screenshots/dashboard.png)
+
+**Voice storage settings** — the admin chooses where new recordings live:
+the database, Cloudinary, or S3-compatible storage.
+
+![Admin voice storage settings](docs/screenshots/admin-voice-storage.png)
+
 ## Features
 
 - **Translator-first homepage** — translate English → Kpelle or

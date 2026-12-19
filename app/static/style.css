@@ -661,7 +661,7 @@ footer {
 
 /* Admin voice-storage settings */
 .storage-option {
-  display: flex; gap: 12px; align-items: flex-start;
+  display: flex; gap: 12px; align-items: flex-start; font-weight: 400;
   border: 1px solid var(--line, #ddd2b8); border-radius: 10px;
   padding: 14px 16px; margin: 0 0 12px; cursor: pointer; min-height: 44px;
 }
